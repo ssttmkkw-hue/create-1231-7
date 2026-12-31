@@ -45,7 +45,7 @@ export default {
 
     // The main tower, seven floors, with the crown on its roof.
     const main = tower(0, -0.6, 4.0, 3, [
-      ['concrete', 2.0], ['concrete', 1.8], ['wood', 1.7], ['glass', 1.7], ['wood', 1.7], ['glass', 1.7], ['wood', 1.6],
+      ['concrete', 2.0], ['concrete', 1.8], ['concrete', 1.7], ['wood', 1.7], ['wood', 1.7], ['glass', 1.7], ['wood', 1.6],
     ], 0.13);
     w.crate([0, 0, -0.6], 'bomb');
     T('ruby', -0.9, main[0], -0.6);
@@ -61,7 +61,7 @@ export default {
     // Front corners: two lighter towers.
     for (const sx of [-1, 1]) {
       const x = sx * 3.75;
-      const tp = tower(x, 1.0, 2.5, 2.4, [['wood', 1.6], ['glass', 1.6], ['wood', 1.6], ['glass', 1.6], ['wood', 1.6]]);
+      const tp = tower(x, 1.0, 2.5, 2.4, [['concrete', 1.6], ['wood', 1.6], ['wood', 1.6], ['glass', 1.6], ['wood', 1.6]]);
       if (sx < 0) {
         w.crate([x, 0, 1.0], 'drill');
         T('emerald', x, tp[1], 1.0);

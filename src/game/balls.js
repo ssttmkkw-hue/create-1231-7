@@ -8,16 +8,16 @@
 import * as THREE from 'three';
 
 export const BALLS = {
-  classic: { r: 0.4, density: 6, speed: 24, dmg: 1, smash: 1, keep: 0.72, shock: 1.0, shockTough: 8, shocks: 1, look: 'wood', color: '#f3e1c2', accent: '#e2574c', sound: 'wood', trail: '#ffe9c4' },
-  heavy: { r: 0.6, density: 7, speed: 21, dmg: 2, smash: 1.6, keep: 0.82, shock: 1.6, shockTough: 20, shocks: 2, look: 'metal', color: '#5d6672', accent: '#c9ced6', sound: 'metal', trail: '#b8c2d0' },
+  classic: { r: 0.4, density: 6, speed: 24, dmg: 1, smash: 1, keep: 0.72, shock: 1.15, shockTough: 8, shocks: 1, look: 'wood', color: '#f3e1c2', accent: '#e2574c', sound: 'wood', trail: '#ffe9c4' },
+  heavy: { r: 0.6, density: 7, speed: 21, dmg: 2, smash: 1.6, keep: 0.9, shock: 1.6, shockTough: 20, shocks: 2, look: 'metal', color: '#5d6672', accent: '#c9ced6', sound: 'metal', trail: '#b8c2d0' },
   split: { r: 0.32, density: 6, speed: 24, dmg: 1, smash: 1, keep: 0.6, shock: 0.75, shockTough: 8, shocks: 1, look: 'candy', color: '#7bd65a', accent: '#ffffff', sound: 'plastic', trail: '#b8f09f' },
   bomb: { r: 0.42, density: 4, speed: 23, dmg: 3, smash: 1, keep: 0.4, look: 'bomb', color: '#2b2f3a', accent: '#ff5a3c', sound: 'metal', trail: '#ff9d5c', blast: 3.4 },
   cluster: { r: 0.4, density: 4, speed: 23, dmg: 1, smash: 1, keep: 0.4, look: 'candy', color: '#ff6fae', accent: '#3a2a55', sound: 'plastic', trail: '#ffb3d4', blast: 1.8 },
   drill: { r: 0.3, density: 9, speed: 27, dmg: 2, smash: 8, keep: 0.94, look: 'metal', color: '#f2a531', accent: '#3b3f4a', sound: 'metal', trail: '#ffd27a', pierce: 12 },
   quake: { r: 0.4, density: 5, speed: 23, dmg: 1, smash: 1, keep: 0.5, look: 'candy', color: '#a06bff', accent: '#ffe14d', sound: 'plastic', trail: '#cdb3ff' },
   rocket: { r: 0.3, density: 4, speed: 30, dmg: 3, smash: 1, keep: 0.4, look: 'candy', color: '#ff4d4d', accent: '#ffffff', sound: 'metal', trail: '#ffd0a0', blast: 2.7, straight: true },
-  meteor: { r: 1.0, density: 4.5, speed: 20, dmg: 4, smash: 3, keep: 0.86, shock: 2.6, shockTough: 20, shocks: 3, look: 'meteor', color: '#7a4a35', accent: '#ffb347', sound: 'stone', trail: '#ff8a3c' },
-  golden: { r: 0.4, density: 6, speed: 24, dmg: 1, smash: 1, keep: 0.72, shock: 1.0, shockTough: 8, shocks: 1, look: 'gold', color: '#ffcf40', accent: '#fff3b0', sound: 'metal', trail: '#ffe58a' },
+  meteor: { r: 1.0, density: 4.5, speed: 20, dmg: 4, smash: 3, keep: 0.96, shock: 2.6, shockTough: 20, shocks: 3, look: 'meteor', color: '#7a4a35', accent: '#ffb347', sound: 'stone', trail: '#ff8a3c' },
+  golden: { r: 0.4, density: 6, speed: 24, dmg: 1, smash: 1, keep: 0.72, shock: 1.15, shockTough: 8, shocks: 1, look: 'gold', color: '#ffcf40', accent: '#fff3b0', sound: 'metal', trail: '#ffe58a' },
 };
 
 export const BALL_ORDER = ['classic', 'heavy', 'split', 'bomb', 'cluster', 'drill', 'quake', 'rocket', 'golden', 'meteor'];

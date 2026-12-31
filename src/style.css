@@ -609,3 +609,10 @@ h2 {
 }
 .status-sub.final { background: var(--gold); color: var(--ink); }
 #level-blurb { margin: 8px 0 0; font-size: 0.86rem; color: var(--ink-soft); min-height: 2.6em; }
+
+/* Keep the score cards readable when the middle column gets busy. */
+.pcard { flex: none; }
+.status { flex: 1 1 0; }
+@media (max-width: 640px) {
+  .pcard { min-width: 92px; padding: 7px 10px 8px; }
+}

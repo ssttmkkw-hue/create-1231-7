@@ -10,9 +10,9 @@ export default {
   aimZ: 3.4,
   theme: {
     sky: ['#2f8fdc', '#ffe3b0', '#fff2d6'],
-    ground: { tex: 'sand', color: '#ecd193' },
-    pad: '#f4dfa8',
-    hills: ['#e3c27a', '#d6b268'],
+    ground: { tex: 'sand', color: '#d9a85a' },
+    pad: '#e8c27a',
+    hills: ['#cf9a52', '#c08a48'],
     sun: { color: '#fff0c8', intensity: 3.0, pos: [-9, 26, 14] },
     cloud: '#fff8ea',
     music: 'temple',

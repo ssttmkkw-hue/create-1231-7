@@ -41,19 +41,25 @@ export class CameraRig {
       [-1.3, 0, FIELD.launchZ + 1.2], [1.3, 0, FIELD.launchZ + 1.2], [0, FIELD.launchY + 1.0, FIELD.launchZ],
     ];
     const yTop = 1 - 2 * this.margins.top, yBot = -1 + 2 * this.margins.bottom;
-    let D = FIELD.launchZ + 5;
-    for (; D < 80; D += 0.5) {
-      cam.position.set(0, look.y + Math.sin(el) * D, Math.cos(el) * D);
-      cam.lookAt(look);
-      cam.updateMatrixWorld();
-      let ok = true;
-      for (const p of pts) {
-        _t.set(p[0], p[1], p[2]).project(cam);
-        if (Math.abs(_t.x) > 0.96 || _t.y > yTop || _t.y < yBot) { ok = false; break; }
+    // Walk the camera back until some height of the look-at point puts every
+    // corner of the level, and the slingshot, between the HUD and the tray.
+    let D = FIELD.launchZ + 4;
+    search: for (; D < 90; D += 0.5) {
+      for (let ly = bounds.h * 0.7; ly >= -3; ly -= 0.25) {
+        look.set(0, ly, 0);
+        cam.position.set(0, bounds.h * 0.42 + Math.sin(el) * D, Math.cos(el) * D);
+        cam.lookAt(look);
+        cam.updateMatrixWorld();
+        let ok = true;
+        for (const p of pts) {
+          _t.set(p[0], p[1], p[2]).project(cam);
+          if (Math.abs(_t.x) > 0.97 || _t.y > yTop || _t.y < yBot) { ok = false; break; }
+        }
+        if (ok) break search;
       }
-      if (ok) break;
     }
-    this.basePos.set(0, look.y + Math.sin(el) * D, Math.cos(el) * D);
+    look.y = Math.max(look.y, -3);
+    this.basePos.set(0, bounds.h * 0.42 + Math.sin(el) * D, Math.cos(el) * D);
     this.baseLook.copy(look);
     if (snap) {
       this.pos.copy(this.basePos);

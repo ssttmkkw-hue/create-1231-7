@@ -447,7 +447,9 @@ export class Game {
     const jolt = y.mass === Infinity ? rel : (rel * y.mass) / (x.mass + y.mass);
     switch (x.kind) {
       case 'brick': {
-        let smash = 1;
+        // Bricks are much better at surviving a fall or a knock from another
+        // brick than a hit from a ball, so collapses leave rubble behind.
+        let smash = 0.7;
         if (byBall) smash = y.pierce > 0 || !y.def.pierce ? y.def.smash : 1;
         const def = x.brick.def;
         // A fast ball sends a shock through the bricks around the point of impact.
@@ -512,7 +514,10 @@ export class Game {
     const dir = _u.copy(ball.velPrev).normalize();
     const speed = ball.velPrev.length();
     for (const e of [...w.dynamic]) {
-      if (!e.alive || e.kind !== 'brick') continue;
+      if (!e.alive) continue;
+      // A vault right next to the impact feels it too.
+      if (e.kind === 'vault' && e.p1.distanceTo(p) < R + e.size) { this.damageVault(e, def.dmg); continue; }
+      if (e.kind !== 'brick') continue;
       const d = e.p1.distanceTo(p);
       if (d > R + e.size * 0.5) continue;
       if (e.brick.def.tough <= def.shockTough && d < R) this.damageBrick(e, 1, null);
@@ -744,8 +749,8 @@ export class Game {
     this.world.vaults = this.world.vaults.filter((x) => x !== e);
     this.world.remove(e);
     // A handful of real coins spills out as well.
-    for (let i = 0; i < (crown ? 10 : 6); i++) {
-      const c = this.world.treasure(crown && i < 2 ? 'star' : 'gold', [p.x, p.y + 0.2, p.z], { loose: true, rx: Math.random() * 3 });
+    for (let i = 0; i < (crown ? 8 : 5); i++) {
+      const c = this.world.treasure('silver', [p.x, p.y + 0.2, p.z], { loose: true, rx: Math.random() * 3 });
       c.body.setLinvel({ x: (Math.random() - 0.5) * 6, y: 5 + Math.random() * 4, z: (Math.random() - 0.5) * 4 + 1.5 }, true);
       c.body.setAngvel({ x: (Math.random() - 0.5) * 16, y: 0, z: (Math.random() - 0.5) * 16 }, true);
     }
