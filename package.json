@@ -1,0 +1,20 @@
+{
+  "name": "brick-and-boom",
+  "version": "1.0.0",
+  "description": "Brick & Boom: a two-player, turn-based 3D physics demolition duel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}
