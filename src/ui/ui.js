@@ -25,7 +25,6 @@ export class UI {
     this.bannerBusy = 0;
     this.hints = { aim: false };
     this.trayOrder = [];
-    this.labelEls = new Map();
     try {
       const s = JSON.parse(localStorage.getItem('brickboom.menu') ?? '{}');
       if (MODES[s.mode]) this.choice.mode = s.mode;
@@ -140,7 +139,6 @@ export class UI {
     $('menu').hidden = false;
     $('hud').hidden = true;
     $('summary').hidden = true;
-    this.clearLabels();
     if (this.game.level?.id !== this.choice.level) this.game.loadLevel(this.choice.level);
     this.game.showMenuBackdrop();
     this.game.frameCamera();
@@ -186,7 +184,6 @@ export class UI {
     $('btn-level').hidden = !practice;
     $('banner').replaceChildren();
     this.bannerQueue = [];
-    this.clearLabels();
     this.tray(match, this.game.ballType);
     this.status(match);
     if (!this.hints.aim) this.hint(t('hintAim'));
@@ -306,59 +303,24 @@ export class UI {
     if (points > 0) this.banner(t(mult > 1 ? 'shotDouble' : 'shotPoints', { n: points }), 'small');
   }
 
+  level(level) {
+    $('status-title').textContent = t(`level.${level.id}`);
+  }
+
+  // A quick white flash that covers a change of scenery.
+  curtain() {
+    const el = $('curtain');
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+  }
+
   toast(text) {
     const el = $('toast');
     el.textContent = text;
     el.classList.add('on');
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
-  }
-
-  // --- health labels over vaults and armoured crates ----------------------
-
-  clearLabels() {
-    for (const el of this.labelEls.values()) el.remove();
-    this.labelEls.clear();
-  }
-
-  labelPulse(ent) {
-    const el = this.labelEls.get(ent.id);
-    if (!el) return;
-    el.classList.remove('hit');
-    void el.offsetWidth;
-    el.classList.add('hit');
-  }
-
-  updateLabels(game) {
-    const list = game.world?.labelled ?? [];
-    const seen = new Set();
-    const show = game.match && game.phase !== 'menu';
-    if (show) {
-      for (const e of list) {
-        if (!e.alive) continue;
-        const h = e.vault ?? e.armor;
-        seen.add(e.id);
-        let el = this.labelEls.get(e.id);
-        if (!el) {
-          el = document.createElement('div');
-          el.className = `hp ${e.vault?.tier ?? 'crateh'}`;
-          $('labels').append(el);
-          this.labelEls.set(e.id, el);
-          el.dataset.hp = '';
-        }
-        if (el.dataset.hp !== String(h.hp)) {
-          el.dataset.hp = String(h.hp);
-          el.innerHTML = `<i></i>`.repeat(h.hp) + `<i class="off"></i>`.repeat(h.max - h.hp);
-        }
-        const m = e.mesh.position;
-        _p.set(m.x, m.y + (h.size ?? 0.8) * 0.5 + 0.75, m.z).project(game.stage.camera);
-        el.style.transform = `translate(-50%, -50%) translate(${((_p.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_p.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
-        el.style.display = _p.z > 1 ? 'none' : '';
-      }
-    }
-    for (const [id, el] of this.labelEls) {
-      if (!seen.has(id)) { el.remove(); this.labelEls.delete(id); }
-    }
   }
 
   summary(match, titles, level) {
@@ -411,7 +373,6 @@ export class UI {
 
   // Called every frame by the game loop.
   frame(dt, game) {
-    this.updateLabels(game);
     const m = game.match;
     if (!m) return;
     for (const i of [0, 1]) {
@@ -426,10 +387,10 @@ export class UI {
     // Live wrecking counter while a shot plays out.
     const shot = game.shot;
     const combo = $('combo');
-    if (shot && game.phase === 'flight' && shot.smashed >= 3) {
-      if (this.comboN !== shot.smashed) {
-        this.comboN = shot.smashed;
-        combo.firstElementChild.textContent = `×${shot.smashed}`;
+    if (shot && game.phase === 'flight' && shot.blocks >= 3) {
+      if (this.comboN !== shot.blocks) {
+        this.comboN = shot.blocks;
+        combo.firstElementChild.textContent = `×${shot.blocks}`;
         combo.lastElementChild.textContent = `+${shot.points}`;
         combo.classList.add('on');
         combo.classList.remove('pop');

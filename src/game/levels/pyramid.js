@@ -1,13 +1,13 @@
-// Pyramid: heavy sandstone blocks that ordinary shots can only nudge. The item
-// crates out front decide who gets to dig out the crown inside.
+// Pyramid: seventeen courses of sandstone with a treasure chamber at its heart
+// and loaded ledges all the way up.
 import { kit } from './kit.js';
 
 export default {
   id: 'pyramid',
   icon: 'pyramid',
   card: ['#f6c453', '#e07a3f'],
-  bounds: { w: 10.6, h: 10.6, d: 8 },
-  aimZ: 3.4,
+  bounds: { w: 10.8, h: 10.6, d: 8 },
+  aimZ: 3.6,
   theme: {
     sky: ['#2f8fdc', '#ffe3b0', '#fff2d6'],
     ground: { tex: 'sand', color: '#d9a85a' },
@@ -18,51 +18,67 @@ export default {
     music: 'temple',
   },
   build(w) {
-    const { B, T, coins } = kit(w);
-    const S = 1.15, H = 1.0, g = 0.002;
-    // Each layer is one block narrower than the one below, so every block
-    // rests on two. The lower layers are three blocks deep.
-    const zRows = (L) => (L < 3 ? [S, 0, -S] : L < 6 ? [S / 2, -S / 2] : [0]);
-    for (let L = 0; L < 8; L++) {
-      const n = 9 - L;
+    const { B, table, gold, pot, barrel } = kit(w);
+    const S = 0.58, H = 0.54, g = 0.002;
+    // Each course is one block narrower than the one below, so every block
+    // rests on two. The pyramid is a shell: three blocks deep around the
+    // chamber at the bottom, two deep above it, then a single row to the top.
+    const zRows = (L) => (L < 3 ? [S, 0, -S] : L < 9 ? [S / 2, -S / 2] : [0]);
+    const N = 18;
+    let tier = [];
+    for (let L = 0; L < N - 1; L++) {
+      const n = N - L;
       const y = L * (H + g);
+      const course = [];
       for (const z of zRows(L)) {
+        const mid = Math.abs(z) < 0.01;
         for (let i = 0; i < n; i++) {
           const x = (i - (n - 1) / 2) * S;
-          if (L === 0 && x === 0 && z === 0) continue; // the chamber
-          if (L === 0 && x === 0 && z === S) { B('wood', x, y, z, S, H, S); continue; } // the door
-          // Stone lintels over the chamber and its door.
-          if (L === 1 && z >= 0 && Math.abs(x) < S) {
-            if (x < 0) B('stone', 0, y, z, 2 * S, H, S);
+          // The chamber in the middle row, behind a wooden door.
+          if (L < 2 && mid && Math.abs(x) < S * 1.6) continue;
+          if (L < 2 && z === S && Math.abs(x) < S * 1.1) { B('wood', x, y, z, S, H, S); continue; }
+          // A stone lintel carries the courses above the chamber.
+          if (L === 2 && mid && Math.abs(x) < 2.6 * S) {
+            if (x < -2 * S) B('stone', 0, y, z, 5 * S, H, S);
             continue;
           }
-          B('sand', x, y, z, S, H, S);
+          course.push(B('sand', x, y, z, S, H, S));
         }
       }
+      // Two courses together count as one storey.
+      if (L >= 5) {
+        tier.push(...course);
+        if (L % 2 === 0 || L === N - 2) { w.floor(tier); tier = []; }
+      }
     }
-    w.vault([0, 0, 0], { tier: 'crown', hp: 6, size: 0.96 });
-    // The capstone is a safe.
-    w.vault([0, 8 * (H + g), 0], { tier: 'safe', hp: 3, size: 1.1 });
-    T('diamond', 0, 8 * (H + g) + 1.1, 0);
-    // Treasure on the steps.
+    const apex = (N - 1) * (H + g);
+    gold(0, apex, 0, 3);
+    w.chest([0, 0, 0], ['bomb', 'rocket'], { tier: 'chest' });
+
+    // Things on the side ledges, all the way up.
+    const ledge = (c, sx) => [sx * ((N - c - 0.5) / 2) * S, (c + 1) * (H + g), zRows(c)[0]];
     for (const sx of [-1, 1]) {
-      coins(sx * 4 * S, H, S, 2);
-      coins(sx * 3 * S, 3 * H, S / 2, 2);
-      T('star', sx * 2 * S, 5 * H + 0.01, S / 2);
-      T(sx < 0 ? 'topaz' : 'ruby', sx * S, 7 * H + 0.02, 0);
+      pot(...ledge(0, sx));
+      pot(...ledge(2, sx), '#5aa6d9');
+      gold(...ledge(4, sx));
+      pot(...ledge(6, sx));
+      gold(...ledge(8, sx));
+      pot(...ledge(10, sx), '#5aa6d9');
+      gold(...ledge(12, sx));
+      pot(...ledge(14, sx));
     }
 
-    // Offering tables out front: whoever opens a crate keeps the ball.
-    const table = (x, z, item) => {
-      for (const k of [-0.4, 0.4]) B('clay', x + k, 0, z, 0.3, 0.8, 0.8);
-      B('wood', x, 0.802, z, 1.4, 0.2, 1.0);
-      w.crate([x, 1.01, z], item);
-    };
-    table(-4.1, 3.6, 'bomb');
-    table(-1.6, 3.8, 'drill');
-    table(1.6, 3.8, 'rocket');
-    table(4.1, 3.6, 'cluster');
-    w.tnt([-2.85, 0, 2.9]);
-    w.tnt([2.85, 0, 2.9]);
+    // Offering tables out front.
+    let y = table(-4.0, 0, 3.6, 'clay');
+    w.chest([-4.0, y, 3.6], 'bomb');
+    y = table(-1.6, 0, 3.9, 'clay');
+    w.chest([-1.6, y, 3.9], 'drill');
+    y = table(1.6, 0, 3.9, 'clay');
+    w.chest([1.6, y, 3.9], 'quake');
+    y = table(4.0, 0, 3.6, 'clay');
+    w.chest([4.0, y, 3.6], 'cluster');
+    w.tnt([-2.8, 0, 3.0]);
+    w.tnt([2.8, 0, 3.0]);
+    barrel(0, 0, 3.4);
   },
 };

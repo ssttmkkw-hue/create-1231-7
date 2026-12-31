@@ -1,10 +1,10 @@
 // The destructible world. A World owns one Rapier simulation plus the Three.js
 // objects that mirror it. Levels are built from bricks (drawn in instanced
-// batches), plus a few special targets: vaults with health, item crates, TNT
-// barrels and loose treasure.
+// batches), loose props (barrels, pots, boulders), item chests, powder kegs,
+// ropes, and a register of storeys for the collapse bonus.
 import * as THREE from 'three';
 import { Physics, RAPIER, GROUP, groups, FIXED_DT } from '../core/physics.js';
-import { PHYS, WOOD_TINTS, GEM_COLORS } from '../core/materials.js';
+import { PHYS, WOOD_TINTS } from '../core/materials.js';
 import { BrickBatch } from '../render/brickBatch.js';
 import { crateTexture } from './balls.js';
 
@@ -17,29 +17,22 @@ export const BRICK = {
   glass: { phys: 'glass', look: 'pane', tough: 3, hp: 1, score: 5, colors: ['#9fe3ff', '#b6ecff', '#8fd8f7'], dust: '#e8fbff' },
   wood: { phys: 'wood', look: 'wood', tough: 6, hp: 1, score: 5, colors: WOOD_TINTS, dust: '#ecd9b6' },
   clay: { phys: 'clay', look: 'clay', tough: 6, hp: 1, score: 5, colors: ['#d9694a', '#cf5f43', '#e07a55', '#c85a40', '#dd7050'], dust: '#f0b9a4' },
-  sand: { phys: 'sand', look: 'sand', tough: 9, hp: 1, score: 8, colors: ['#e9c87a', '#e2bd6c', '#efd28a', '#dcb663'], dust: '#f5e3b3' },
-  stone: { phys: 'stone', look: 'stone', tough: 14, hp: 2, score: 10, colors: ['#cfc8ba', '#c4bcad', '#d8d2c6'], dust: '#d5cfc3' },
-  concrete: { phys: 'concrete', look: 'concrete', tough: 13, hp: 2, score: 10, colors: ['#b9bec6', '#aeb4bd', '#c4c9d0'], dust: '#d8dbe0' },
+  sand: { phys: 'sand', look: 'sand', tough: 6, hp: 1, score: 5, colors: ['#e9c87a', '#e2bd6c', '#efd28a', '#dcb663'], dust: '#f5e3b3' },
+  stone: { phys: 'stone', look: 'stone', tough: 14, hp: 2, score: 8, colors: ['#cfc8ba', '#c4bcad', '#d8d2c6'], dust: '#d5cfc3' },
+  concrete: { phys: 'concrete', look: 'concrete', tough: 13, hp: 2, score: 8, colors: ['#b9bec6', '#aeb4bd', '#c4c9d0'], dust: '#d8dbe0' },
+  gold: { phys: 'gold', look: 'gold', tough: Infinity, hp: Infinity, score: 30, special: true, colors: ['#ffcf40', '#ffd95e'], dust: '#fff3b0' },
+  // Props: built like bricks, but with their own shape and model.
+  barrel: { phys: 'wood', tough: 7, hp: 1, score: 5, colors: ['#a9682f'], dust: '#ecd9b6' },
+  pot: { phys: 'glass', tough: 2.5, hp: 1, score: 15, special: true, colors: ['#e0784a'], dust: '#f6c9a8' },
+  boulder: { phys: 'stone', tough: Infinity, hp: Infinity, score: 8, colors: ['#9a958c'], dust: '#d5cfc3' },
   steel: { phys: 'steel', look: 'steel', tough: Infinity, hp: Infinity, score: 0, colors: ['#7d8794', '#727c89'], dust: '#f4f4f4' },
 };
-
-export const TREASURE = {
-  silver: { value: 10, rarity: 0 },
-  gold: { value: 20, rarity: 0 },
-  ruby: { value: 50, rarity: 1 },
-  emerald: { value: 50, rarity: 1 },
-  sapphire: { value: 50, rarity: 1 },
-  amethyst: { value: 50, rarity: 1 },
-  topaz: { value: 50, rarity: 1 },
-  star: { value: 100, rarity: 2 },
-  diamond: { value: 200, rarity: 4 },
-};
-export const RARITY = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 
 const _v = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
+const UP = new THREE.Vector3(0, 1, 0);
 
 const quatOf = (o) => {
   if (o.q) return o.q;
@@ -61,8 +54,8 @@ export class World {
     this.dynamic = [];
     this.batches = new Map();
     this.pending = [];
-    this.vaults = [];
-    this.labelled = []; // things that show a health bar
+    this.floors = []; // groups of pieces that count as one storey
+    this.ropes = [];
     this.time = 0;
     this.settling = false;
     this.seed = 12345;
@@ -216,6 +209,16 @@ export class World {
       }
     }
     for (const b of this.batches.values()) b.flush();
+    for (const r of this.ropes) {
+      if (!r.mesh.visible) continue;
+      if (!r.a.alive || !r.b.alive) { r.mesh.visible = false; continue; }
+      const pa = r.a.batch || !r.a.mesh ? _p.copy(r.la).applyQuaternion(r.a.q1).add(r.a.p1) : _p.copy(r.la).applyQuaternion(r.a.mesh.quaternion).add(r.a.mesh.position);
+      const pb = _v.copy(r.lb).applyQuaternion(r.b.mesh.quaternion).add(r.b.mesh.position);
+      const len = pa.distanceTo(pb);
+      r.mesh.position.copy(pa).add(pb).multiplyScalar(0.5);
+      r.mesh.scale.set(1, Math.max(0.01, len), 1);
+      r.mesh.quaternion.setFromUnitVectors(UP, pb.sub(pa).normalize());
+    }
   }
 
   // Creates the instanced meshes once every brick of the level is known.
@@ -230,7 +233,7 @@ export class World {
       const first = list[0];
       const def = BRICK[first.brick.type];
       const [sx, sy, sz] = first.dims;
-      const geo = this.models.box(sx, sy, sz, Math.min(0.05, Math.min(sx, sy, sz) * 0.16));
+      const geo = this.models.box(sx, sy, sz, Math.min(0.05, Math.min(sx, sy, sz) * 0.16), 1);
       const batch = new BrickBatch(geo, this.lib.get(def.look, '#ffffff'), list.length);
       if (def.look === 'pane') batch.mesh.renderOrder = 1;
       for (const e of list) {
@@ -271,7 +274,8 @@ export class World {
     this.physics.dispose();
     this.entities.clear();
     this.dynamic = [];
-    this.vaults = [];
+    this.floors = [];
+    this.ropes = [];
   }
 
   // --- building blocks ----------------------------------------------------
@@ -307,74 +311,89 @@ export class World {
     return mesh;
   }
 
-  treasure(type, p, o = {}) {
-    const def = TREASURE[type];
-    let mesh, shapes, mat = 'gem', extra = { angDamp: 0.6, linDamp: 0.06 };
-    if (type === 'gold' || type === 'silver') {
-      mesh = this.models.coin(type);
-      mesh.scale.setScalar(1.5);
-      shapes = [{ t: 'rcyl', hh: 0.03, r: 0.23, round: 0.02 }];
-      mat = 'coin';
-      extra = { angDamp: 0.7, linDamp: 0.08 };
-    } else if (type === 'star') {
-      mesh = this.models.star();
-      mesh.scale.setScalar(1.4);
-      shapes = [{ t: 'cyl', hh: 0.28, r: 0.24 }];
-      mat = 'coin';
-      extra = { angDamp: 0.6, density: 1.2 };
+  // A prop that behaves like a brick (it can be knocked over, smashed and
+  // counted) but has its own shape: 'barrel', 'pot' or 'boulder'.
+  // p is the centre of its base.
+  prop(type, p, o = {}) {
+    const def = BRICK[type];
+    let mesh, shapes, h, size, extra = {};
+    if (type === 'barrel') {
+      const r = o.r ?? 0.34; h = o.h ?? 0.8;
+      mesh = this.models.barrel(r, h);
+      shapes = [{ t: 'cyl', hh: h / 2, r }];
+      size = Math.max(r, h / 2);
+      extra = { angDamp: 0.5, density: 0.45 };
+    } else if (type === 'pot') {
+      const r = o.r ?? 0.24; h = o.h ?? 0.5;
+      mesh = this.models.pot(r, h, o.c);
+      shapes = [{ t: 'cyl', hh: h / 2, r }];
+      size = Math.max(r, h / 2);
+      extra = { angDamp: 0.6, density: 0.5 };
     } else {
-      mesh = this.models.gem(type);
-      mesh.scale.setScalar(1.6);
-      const pts = this.models.gemHull(mesh).map((v) => v * 1.6);
-      shapes = [{ t: 'hull', pts }];
+      const r = o.r ?? 0.5; h = r * 1.589; // a dodecahedron resting on a face
+      mesh = this.models.boulder(r);
+      shapes = [{ t: 'hull', pts: new Float32Array(mesh.geometry.attributes.position.array) }];
+      size = r * 0.9;
+      extra = { angDamp: 0.15, density: 1.5, friction: 0.8 };
     }
-    return this.add({
-      ...extra, ...o, kind: 'treasure', mat, mesh, p, shapes, size: 0.3, group: GROUP.SOLID,
-      data: {
-        t: { type, value: def.value, rarity: def.rarity },
-        loose: !!o.loose, looseAt: o.loose ? this.time : 0,
-        color: GEM_COLORS[type] ?? (type === 'silver' ? '#e8eef5' : '#ffd24a'),
-      },
-    });
-  }
-
-  // A target with health. p is the centre of its base.
-  // tier: 'safe' | 'crown'
-  vault(p, o = {}) {
-    const tier = o.tier ?? 'safe';
-    const S = o.size ?? (tier === 'crown' ? 1.5 : 1.2);
-    const m = this.models.vault(tier, S);
-    const hp = o.hp ?? (tier === 'crown' ? 6 : 3);
     const ent = this.add({
-      kind: 'vault', mat: tier === 'crown' ? 'gold' : 'steel', mesh: m.group, p: [p[0], p[1] + S / 2, p[2]], size: S / 2, group: GROUP.SOLID,
-      shapes: [{ t: 'box', h: [S / 2, S / 2, S / 2] }], density: 1.6, angDamp: 0.5, linDamp: 0.1,
-      data: {
-        vault: { tier, hp, max: hp, prize: o.prize ?? (tier === 'crown' ? 600 : 200), crackMat: m.crackMat, by: [0, 0], shotDmg: 0, size: S },
-      },
+      ...extra, ...o, kind: 'brick', mat: def.phys, mesh, p: [p[0], p[1] + h / 2, p[2]], size, shapes, group: GROUP.SOLID,
+      data: { brick: { type, hp: def.hp, def }, dims: [size, size, size], color: def.colors[0], prop: type },
     });
-    this.vaults.push(ent);
-    this.labelled.push(ent);
+    this.brickCount++;
     return ent;
   }
 
-  // An item crate: smash it to win the ball painted on it.
-  crate(p, item, o = {}) {
-    const S = 0.8;
-    const tex = this.lib.custom(`crateTex|${item}`, () => crateTexture(item));
-    const mesh = this.models.crate(tex, S);
+  // A container that gives its items to whoever breaks it open. It has no
+  // visible health: it gives way when it has taken enough of a beating,
+  // whether from balls, blasts, or a long fall with the floor it stood on.
+  // tier: 'crate' (one item, flimsy) | 'chest' (iron-bound, holds more)
+  chest(p, items, o = {}) {
+    const tier = o.tier ?? 'crate';
+    items = Array.isArray(items) ? items : [items];
+    let mesh, half, crackMat = null;
+    if (tier === 'crate') {
+      const S = 0.7;
+      const tex = this.lib.custom(`crateTex|${items[0]}`, () => crateTexture(items[0]));
+      mesh = this.models.crate(tex, S);
+      half = [S / 2, S / 2, S / 2];
+    } else {
+      const m = this.models.bigChest();
+      mesh = m.group;
+      crackMat = m.crackMat;
+      half = [0.6, 0.45, 0.42];
+    }
+    const hp = o.hp ?? (tier === 'crate' ? 8 : 48);
     return this.add({
-      kind: 'crate', mat: 'wood', mesh, p: [p[0], p[1] + S / 2, p[2]], size: S / 2, group: GROUP.SOLID,
-      shapes: [{ t: 'box', h: [S / 2, S / 2, S / 2] }], density: 0.5, angDamp: 0.3, ...o,
-      data: { item },
+      kind: 'chest', mat: tier === 'crate' ? 'wood' : 'metal', mesh, p: [p[0], p[1] + half[1], p[2]], size: half[0], group: GROUP.SOLID,
+      shapes: [{ t: 'box', h: half }], density: tier === 'crate' ? 0.5 : 0.8, angDamp: 0.4, linDamp: o.linDamp ?? 0.05,
+      data: { chest: { tier, items, hp, max: hp, crackMat } },
     });
   }
 
   tnt(p, o = {}) {
-    const r = 0.4, h = 0.9;
+    const r = 0.32, h = 0.72;
     return this.add({
-      kind: 'tnt', mat: 'plastic', mesh: this.models.tnt(r, h), p: [p[0], p[1] + h / 2, p[2]], size: 0.45, group: GROUP.SOLID,
+      kind: 'tnt', mat: 'plastic', mesh: this.models.tnt(r, h), p: [p[0], p[1] + h / 2, p[2]], size: 0.4, group: GROUP.SOLID,
       shapes: [{ t: 'cyl', hh: h / 2, r }], density: 0.6, angDamp: 0.6, restitution: 0.05, ...o,
       data: { fuse: 0 },
     });
+  }
+
+  // Hangs entity b from entity a on a rope. la / lb are the attachment points
+  // in each body's own frame. If either end is destroyed the rope goes too.
+  hang(a, la, b, lb, length) {
+    const jd = RAPIER.JointData.rope(length, { x: la[0], y: la[1], z: la[2] }, { x: lb[0], y: lb[1], z: lb[2] });
+    this.physics.world.createImpulseJoint(jd, a.body, b.body, true);
+    const mesh = new THREE.Mesh(this.models.geo('rope', () => new THREE.CylinderGeometry(0.035, 0.035, 1, 6)), this.lib.get('wood', '#5a4636'));
+    mesh.castShadow = true;
+    this.root.add(mesh);
+    this.ropes.push({ a, b, la: new THREE.Vector3(...la), lb: new THREE.Vector3(...lb), mesh });
+  }
+
+  // Registers a storey: when most of these pieces come down in one shot the
+  // shooter earns a collapse bonus.
+  floor(pieces) {
+    this.floors.push({ pieces, done: false });
   }
 }

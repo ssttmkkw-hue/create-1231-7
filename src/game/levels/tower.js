@@ -1,13 +1,13 @@
-// Skyscraper: a city block of glass-and-timber towers, two rows deep. Take out
-// the pillars and whole floors come down with whatever was standing on them.
+// Skyscraper: a city block of timber-and-glass towers, two rows deep. Every
+// floor carries something; take out the posts and it all comes down together.
 import { kit } from './kit.js';
 
 export default {
   id: 'tower',
   icon: 'tower',
   card: ['#6a5cff', '#22b8cf'],
-  bounds: { w: 10.2, h: 15.2, d: 9 },
-  aimZ: 2.6,
+  bounds: { w: 10.4, h: 14.6, d: 9 },
+  aimZ: 2.8,
   theme: {
     sky: ['#5b6ee8', '#ffc9a3', '#ffe9cf'],
     ground: { tex: 'tiles', color: '#b8bcc9' },
@@ -18,71 +18,77 @@ export default {
     music: 'tower',
   },
   build(w) {
-    const { B, storey, T, coins } = kit(w);
+    const { B, storey, table, gold, pot, barrel, boulder } = kit(w);
 
-    // One floor with a glass front. Returns the top of its slab.
-    const floor = (x, z, y, W, D, h, pillar, t = 0.5) => {
-      const top = storey({ x, y, z, w: W, d: D, h, pillar, slab: pillar === 'concrete' ? 'concrete' : 'wood', t });
-      B('glass', x, y, z + D / 2 - 0.2, W - 2 * t - 0.5, h - 0.05, 0.1);
-      return top;
-    };
-    // A tower from a list of [pillar, height]; returns the top of every floor.
-    const tower = (x, z, W, D, plan, shrink = 0.08) => {
+    // A tower from a list of [post, height]; returns the top of every floor.
+    const tower = (x, z, W, D, plan, shrink = 0.07, mid = false) => {
       let y = 0;
-      return plan.map(([pillar, h], i) => (y = floor(x, z, y, W - i * shrink, D, h, pillar, pillar === 'concrete' ? 0.6 : 0.5)));
+      return plan.map(([post, h], i) => (y = storey({
+        x, y, z, w: W - i * shrink, d: D, h, post, deck: post === 'concrete' ? 'concrete' : 'wood',
+        t: post === 'concrete' ? 0.52 : 0.42, glass: true, mid,
+      })));
     };
 
-    // Back row: two concrete-footed blocks with a skybridge between them.
-    const back = [-1, 1].map((sx) => tower(sx * 2.7, -4.2, 2.8, 2.6, [
-      ['concrete', 2.0], ['concrete', 1.8], ['wood', 1.7], ['wood', 1.7], ['glass', 1.7], ['wood', 1.6],
-    ], 0.06));
-    B('wood', 0, back[0][3], -4.2, 3.4, 0.25, 1.4);
-    w.vault([0, back[0][3] + 0.26, -4.2], { tier: 'safe', hp: 3, size: 1.1 });
-    w.crate([-2.7, back[0][5], -4.2], 'rocket');
-    T('diamond', 2.7, back[1][5], -4.2);
-    coins(-2.7, back[0][2], -4.2, 4);
-    T('amethyst', 2.7, back[1][2], -4.2);
+    // Back row.
+    const back = [-1, 1].map((sx) => tower(sx * 2.7, -4.2, 2.8, 2.5, [
+      ['concrete', 1.9], ['concrete', 1.7], ['wood', 1.6], ['wood', 1.6], ['wood', 1.6],
+    ]));
+    for (const [i, sx] of [[0, -1], [1, 1]]) {
+      const x = sx * 2.7, t = back[i];
+      barrel(x, t[0], -4.2);
+      gold(x, t[1], -4.2, 2);
+      pot(x - 0.5, t[2], -4.2);
+      pot(x + 0.5, t[2], -4.2);
+      w.chest([x, t[3], -4.2], sx < 0 ? 'rocket' : 'quake');
+      boulder(x, t[4], -4.2, 0.55);
+    }
 
-    // The main tower, seven floors, with the crown on its roof.
-    const main = tower(0, -0.6, 4.0, 3, [
-      ['concrete', 2.0], ['concrete', 1.8], ['concrete', 1.7], ['wood', 1.7], ['wood', 1.7], ['glass', 1.7], ['wood', 1.6],
-    ], 0.13);
-    w.crate([0, 0, -0.6], 'bomb');
-    T('ruby', -0.9, main[0], -0.6);
-    T('ruby', 0.9, main[0], -0.6);
-    w.vault([0, main[1], -0.6], { tier: 'safe', hp: 3 });
-    w.crate([0, main[2], -0.6], 'quake');
-    coins(-0.8, main[3], -0.6, 4);
-    coins(0.8, main[3], -0.6, 4);
-    T('star', 0, main[4], -0.6);
-    T('emerald', 0, main[5], -0.6);
-    w.vault([0, main[6], -0.6], { tier: 'crown', hp: 6 });
+    // The main tower: seven floors on six posts each, the big chest near the top.
+    const m = tower(0, -0.6, 3.9, 2.9, [
+      ['concrete', 1.9], ['concrete', 1.7], ['concrete', 1.6], ['wood', 1.6], ['wood', 1.6], ['wood', 1.6], ['wood', 1.5],
+    ], 0.12, true);
+    const mz = -0.6;
+    w.chest([0, 0, mz], 'bomb');
+    barrel(-1.0, m[0], mz);
+    barrel(1.0, m[0], mz);
+    w.tnt([0, m[1], mz]);
+    gold(-0.8, m[2], mz, 2);
+    gold(0.8, m[2], mz, 2);
+    w.chest([0, m[3], mz], 'cluster');
+    pot(-0.9, m[3], mz);
+    pot(0.9, m[3], mz);
+    w.tnt([0, m[4], mz]);
+    w.chest([0, m[5], mz], ['bomb', 'drill'], { tier: 'chest' });
+    gold(0, m[6], mz, 3);
+    pot(-0.7, m[6], mz, '#5aa6d9');
+    pot(0.7, m[6], mz, '#5aa6d9');
 
-    // Front corners: two lighter towers.
+    // Front corners.
     for (const sx of [-1, 1]) {
-      const x = sx * 3.75;
-      const tp = tower(x, 1.0, 2.5, 2.4, [['concrete', 1.6], ['wood', 1.6], ['wood', 1.6], ['glass', 1.6], ['wood', 1.6]]);
+      const x = sx * 3.8, z = 1.1;
+      const t = tower(x, z, 2.5, 2.3, [['concrete', 1.6], ['concrete', 1.6], ['wood', 1.6], ['wood', 1.6]]);
       if (sx < 0) {
-        w.crate([x, 0, 1.0], 'drill');
-        T('emerald', x, tp[1], 1.0);
-        coins(x, tp[2], 1.0, 4);
-        w.crate([x, tp[4], 1.0], 'heavy');
+        w.chest([x, 0, z], 'drill');
+        pot(x - 0.4, t[0], z);
+        pot(x + 0.4, t[0], z);
+        barrel(x, t[1], z);
+        gold(x, t[2], z, 2);
+        w.chest([x, t[3], z], 'heavy');
       } else {
-        w.tnt([x, 0, 1.0]);
-        w.tnt([x, tp[1], 1.0]);
-        coins(x, tp[2], 1.0, 4);
-        T('sapphire', x, tp[3], 1.0);
-        w.crate([x, tp[4], 1.0], 'cluster');
+        w.tnt([x, 0, z]);
+        barrel(x, t[0], z);
+        w.tnt([x, t[1], z]);
+        gold(x, t[2], z, 2);
+        w.chest([x, t[3], z], 'golden');
       }
     }
 
-    // Street kiosks to warm up on.
+    // Street stalls.
     for (const sx of [-1, 1]) {
-      const x = sx * 1.3;
-      B('wood', x - 0.35, 0, 3.0, 0.25, 0.9, 0.7);
-      B('wood', x + 0.35, 0, 3.0, 0.25, 0.9, 0.7);
-      B('clay', x, 0.902, 3.0, 1.2, 0.25, 0.9);
-      coins(x, 1.16, 3.0, 3, 'silver');
+      const y = table(sx * 1.3, 0, 3.1);
+      pot(sx * 1.3 - 0.3, y, 3.1, '#5aa6d9');
+      pot(sx * 1.3 + 0.3, y, 3.1);
     }
+    void B;
   },
 };

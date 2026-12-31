@@ -1,5 +1,6 @@
-// The slingshot, the ball waiting in it, and the dotted flight preview with
-// its impact marker.
+// The launch platform: a stone-and-timber dais carrying a big carved
+// slingshot, dressed in the colour of whoever's turn it is. Also the ball
+// waiting in the pouch, the dotted flight preview and its impact marker.
 import * as THREE from 'three';
 import { GRAVITY } from '../core/physics.js';
 import { FIELD } from '../game/world.js';
@@ -13,42 +14,112 @@ const _q = new THREE.Quaternion();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+const DECK = 0.4; // height of the platform's top surface
 
 export class AimGuide {
   constructor(scene) {
     this.group = new THREE.Group();
     scene.add(this.group);
-    const wood = new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.6 });
-    const band = new THREE.MeshStandardMaterial({ color: '#3b2a22', roughness: 0.8 });
-
-    // A chunky Y-shaped slingshot.
     const Y = FIELD.launchY, Z = FIELD.launchZ;
-    this.sling = new THREE.Group();
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, Y - 0.25, 12), wood);
-    stem.position.set(0, (Y - 0.25) / 2, Z);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.14, 20), wood);
-    base.position.set(0, 0.07, Z);
-    this.sling.add(stem, base);
-    this.tips = [];
-    for (const k of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 1.0, 10), wood);
-      arm.position.set(k * 0.38, Y - 0.25 + 0.38, Z);
-      arm.rotation.z = -k * 0.75;
-      this.sling.add(arm);
-      this.tips.push(new THREE.Vector3(k * 0.7, Y + 0.45, Z));
-    }
-    this.sling.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    this.group.add(this.sling);
+    const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
+    const stone = std('#b9b4aa', { roughness: 0.9 });
+    const stoneDark = std('#8f8a82', { roughness: 0.95 });
+    const deck = std('#b9793f', { roughness: 0.55 });
+    const wood = std('#7a4a25', { roughness: 0.5 });
+    const woodLight = std('#a8693a', { roughness: 0.5 });
+    const brass = std('#f2c14e', { roughness: 0.3, metalness: 0.85 });
+    const leather = std('#4a2f22', { roughness: 0.85 });
+    // Everything that wears the player's colour shares this material.
+    this.teamMat = std('#ffffff', { roughness: 0.45, emissive: '#000000', emissiveIntensity: 0.35 });
 
-    // Elastic bands: unit cylinders stretched between the tips and the ball.
+    // --- the dais -----------------------------------------------------------
+    const plat = new THREE.Group();
+    plat.position.set(0, 0, Z);
+    const add = (geo, mat, x, y, z, parent = plat) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      parent.add(m);
+      return m;
+    };
+    add(new THREE.CylinderGeometry(1.62, 1.78, 0.2, 8), stoneDark, 0, 0.1, 0).rotation.y = Math.PI / 8;
+    add(new THREE.CylinderGeometry(1.36, 1.5, 0.14, 32), stone, 0, 0.27, 0);
+    add(new THREE.CylinderGeometry(1.18, 1.18, 0.07, 32), deck, 0, DECK - 0.035, 0);
+    // Plank lines on the deck.
+    for (let i = -3; i <= 3; i++) {
+      const len = 2 * Math.sqrt(1.16 * 1.16 - (i * 0.32) ** 2);
+      add(new THREE.BoxGeometry(0.03, 0.012, len), wood, i * 0.32 + 0.16, DECK + 0.002, 0);
+    }
+    // A band in the player's colour with brass studs.
+    const band = add(new THREE.TorusGeometry(1.4, 0.07, 10, 48), this.teamMat, 0, 0.3, 0);
+    band.rotation.x = Math.PI / 2;
+    const studGeo = new THREE.SphereGeometry(0.075, 10, 8);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      add(studGeo, brass, Math.cos(a) * 1.52, 0.22, Math.sin(a) * 1.52);
+    }
+    // Two pennants behind the sling.
+    this.flags = [];
+    for (const k of [-1, 1]) {
+      add(new THREE.CylinderGeometry(0.035, 0.045, 1.9, 8), wood, k * 1.12, DECK + 0.95, 0.62);
+      add(new THREE.SphereGeometry(0.075, 10, 8), brass, k * 1.12, DECK + 1.93, 0.62);
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0); shape.lineTo(0.62, -0.2); shape.lineTo(0, -0.42); shape.closePath();
+      const flag = new THREE.Mesh(new THREE.ShapeGeometry(shape), this.teamMat);
+      flag.material.side = THREE.DoubleSide;
+      flag.position.set(k * 1.12, DECK + 1.84, 0.62);
+      flag.userData.k = k;
+      plat.add(flag);
+      this.flags.push(flag);
+    }
+    // A little pile of spare shot.
+    for (const [x, y, z] of [[-0.86, 0.19, -0.42], [-0.62, 0.19, -0.62], [-0.9, 0.19, -0.7], [-0.8, 0.5, -0.58]]) {
+      const b = ballMesh('classic', 0.19);
+      b.position.set(x, DECK + y, z);
+      b.rotation.set(x * 3, y * 5, z * 4);
+      plat.add(b);
+    }
+    this.group.add(plat);
+
+    // --- the slingshot ------------------------------------------------------
+    // It turns to face wherever the shot is going.
+    this.sling = new THREE.Group();
+    this.sling.position.set(0, 0, Z);
+    const S = this.sling;
+    add(new THREE.CylinderGeometry(0.36, 0.44, 0.16, 20), wood, 0, DECK + 0.08, 0, S);
+    add(new THREE.TorusGeometry(0.37, 0.04, 8, 24), brass, 0, DECK + 0.16, 0, S).rotation.x = Math.PI / 2;
+    const stemTop = Y - 0.2;
+    add(new THREE.CylinderGeometry(0.15, 0.21, stemTop - DECK, 14), woodLight, 0, (stemTop + DECK) / 2, 0, S);
+    for (const y of [DECK + 0.3, stemTop - 0.08]) add(new THREE.TorusGeometry(0.19, 0.035, 8, 20), brass, 0, y, 0, S).rotation.x = Math.PI / 2;
+    this.localTips = [];
+    for (const k of [-1, 1]) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, stemTop - 0.1, 0), new THREE.Vector3(k * 0.3, stemTop + 0.12, 0),
+        new THREE.Vector3(k * 0.6, stemTop + 0.5, 0), new THREE.Vector3(k * 0.72, Y + 0.45, 0),
+      ]);
+      S.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.105, 10), woodLight));
+      add(new THREE.SphereGeometry(0.14, 12, 10), brass, k * 0.72, Y + 0.5, 0, S);
+      add(new THREE.TorusGeometry(0.115, 0.03, 8, 16), this.teamMat, k * 0.68, Y + 0.3, 0, S).rotation.x = Math.PI / 2;
+      this.localTips.push(new THREE.Vector3(k * 0.72, Y + 0.42, 0));
+    }
+    add(new THREE.SphereGeometry(0.2, 14, 10), wood, 0, stemTop - 0.08, 0, S);
+    this.group.add(S);
+    this.tips = [new THREE.Vector3(), new THREE.Vector3()];
+    this.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+
+    // Elastic bands and the leather pouch.
+    const bandMat = std('#8c2f1f', { roughness: 0.7 });
     this.bands = [0, 1].map(() => {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 6), band);
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 8), bandMat);
+      b.castShadow = true;
       this.group.add(b);
       return b;
     });
+    this.pouch = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 6, 0, Math.PI * 2, Math.PI * 0.8, Math.PI * 0.2), leather);
+    this.pouch.material.side = THREE.DoubleSide;
+    this.group.add(this.pouch);
 
     this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.85, 1.0, 48),
+      new THREE.RingGeometry(1.86, 2.04, 64),
       new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.set(0, 0.03, Z);
@@ -77,6 +148,18 @@ export class AimGuide {
     this.ball = null;
     this.ballType = null;
     this.time = 0;
+    this.yaw = 0;
+    this.restPos = new THREE.Vector3(0, Y + 0.45, Z);
+    this.setColor('#ff7a59');
+    this.dress(0, this.restPos, 0.3);
+  }
+
+  setColor(color) {
+    if (this.color === color || !color) return;
+    this.color = color;
+    this.teamMat.color.set(color);
+    this.teamMat.emissive.set(color);
+    this.ring.material.color.set(color);
   }
 
   setBall(type) {
@@ -84,33 +167,56 @@ export class AimGuide {
     if (this.ball) this.group.remove(this.ball);
     this.ballType = type;
     this.ball = ballMesh(type);
+    this.ball.visible = !!this.aiming;
     this.group.add(this.ball);
   }
 
-  // origin: where the ball leaves the sling; vel: launch velocity.
-  update(dt, { origin, vel, type, color, active, pull, physics, camera }) {
+  // Turns the fork, waves the flags, and strings the bands to the pouch.
+  dress(dt, pouchPos, r) {
     this.time += dt;
-    this.setBall(type);
-    const def = BALLS[type];
-    const r = def.r;
-    const speed = vel.length();
-    _n.copy(vel).multiplyScalar(1 / speed);
-    // The ball is drawn pulled back along the launch line.
-    const back = active ? 0.25 + pull * 1.15 : 0.1 + Math.sin(this.time * 2.2) * 0.03;
-    this.ball.position.copy(origin).addScaledVector(_n, -back);
-    this.ball.rotation.y += dt * 0.8;
+    this.sling.rotation.y = this.yaw;
+    this.sling.updateMatrixWorld();
+    for (let i = 0; i < 2; i++) this.tips[i].copy(this.localTips[i]).applyMatrix4(this.sling.matrixWorld);
+    for (const f of this.flags) f.rotation.y = Math.sin(this.time * 2.4 + f.userData.k) * 0.35 - 0.2;
     for (let i = 0; i < 2; i++) {
       const b = this.bands[i];
       _a.copy(this.tips[i]);
-      _b.copy(this.ball.position);
+      _b.copy(pouchPos);
       const len = _a.distanceTo(_b);
       b.position.copy(_a).add(_b).multiplyScalar(0.5);
       b.scale.set(1, len, 1);
       b.quaternion.setFromUnitVectors(UP, _b.sub(_a).normalize());
     }
-    this.ring.material.color.set(color);
-    this.ring.scale.setScalar((1 + Math.sin(this.time * 4) * 0.04) * (active ? 1.15 : 1));
-    this.ring.material.opacity = active ? 0.95 : 0.5;
+    this.pouch.position.copy(pouchPos);
+    this.pouch.scale.setScalar(r * 1.04);
+  }
+
+  // Between shots: the sling rests and swings back to face the level.
+  idle(dt, color) {
+    this.setColor(color);
+    this.yaw *= Math.exp(-dt * 4);
+    this.ring.material.opacity = 0.35;
+    this.pouch.quaternion.setFromUnitVectors(UP, _n.set(0, 0, -1));
+    this.dress(dt, this.restPos, 0.3);
+  }
+
+  // origin: where the ball leaves the sling; vel: launch velocity.
+  update(dt, { origin, vel, type, color, active, pull, physics, camera }) {
+    this.setColor(color);
+    this.setBall(type);
+    const def = BALLS[type];
+    const r = def.r;
+    const speed = vel.length();
+    _n.copy(vel).multiplyScalar(1 / speed);
+    this.yaw = Math.atan2(-_n.x, -_n.z);
+    // The ball sits in the pouch, pulled back along the launch line.
+    const back = active ? 0.25 + pull * 1.25 : 0.1 + Math.sin(this.time * 2.2) * 0.03;
+    this.ball.position.copy(origin).addScaledVector(_n, -back);
+    this.ball.rotation.y += dt * 0.8;
+    this.pouch.quaternion.setFromUnitVectors(UP, _n);
+    this.dress(dt, this.ball.position, r);
+    this.ring.scale.setScalar((1 + Math.sin(this.time * 4) * 0.03) * (active ? 1.08 : 1));
+    this.ring.material.opacity = active ? 0.95 : 0.6;
 
     // Flight preview, stopped at the first thing in the way.
     const g = def.straight ? 0 : GRAVITY;
@@ -154,13 +260,11 @@ export class AimGuide {
     this.group.visible = v;
   }
 
-  // The slingshot stays on screen during a flight; only the aids hide.
+  // The platform stays on screen during a flight; only the aids hide.
   setAiming(v) {
     this.dots.visible = v;
     this.hit.visible = v && this.hit.visible;
     if (this.ball) this.ball.visible = v;
-    for (const b of this.bands) b.visible = v;
-    this.ring.visible = v;
     this.aiming = v;
   }
 }

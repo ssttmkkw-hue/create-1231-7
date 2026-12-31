@@ -29,10 +29,11 @@ export class Models {
     return m;
   }
 
-  box(sx, sy, sz, bevel) {
+  // seg: smoothness of the rounded edges (1 is plenty for a small brick).
+  box(sx, sy, sz, bevel, seg = 3) {
     const r = bevel ?? Math.min(0.06, Math.min(sx, sy, sz) * 0.22);
-    const key = `box|${sx.toFixed(3)}|${sy.toFixed(3)}|${sz.toFixed(3)}|${r.toFixed(3)}`;
-    return this.geo(key, () => new RoundedBoxGeometry(sx, sy, sz, 3, r));
+    const key = `box|${sx.toFixed(3)}|${sy.toFixed(3)}|${sz.toFixed(3)}|${r.toFixed(3)}|${seg}`;
+    return this.geo(key, () => new RoundedBoxGeometry(sx, sy, sz, seg, r));
   }
 
   // Cylinder along Y with softened rims.
@@ -338,6 +339,73 @@ export class Models {
   }
 
   // Wooden crate with the item's pictogram on every face.
+  pot(r, h, color = '#e0784a') {
+    const g = this.geo(`pot|${r}|${h}`, () => {
+      const hh = h / 2;
+      const pts = [V2(0, -hh), V2(r * 0.55, -hh), V2(r, -hh * 0.2), V2(r * 0.9, hh * 0.45), V2(r * 0.5, hh * 0.75), V2(r * 0.62, hh), V2(r * 0.5, hh), V2(0, hh * 0.9)];
+      return new THREE.LatheGeometry(pts, 18);
+    });
+    return this.mesh(g, this.lib.custom(`pot|${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.55 })));
+  }
+  // A faceted rock. It sits on one of its flat faces, so it stays put until
+  // something really shoves it, and then tumbles.
+  boulder(r) {
+    const g = this.geo(`boulder|${r}`, () => {
+      const geo = new THREE.DodecahedronGeometry(r, 0);
+      geo.rotateX(Math.atan2((1 + Math.sqrt(5)) / 2, 1));
+      geo.computeVertexNormals();
+      return geo;
+    });
+    return this.mesh(g, this.lib.get('stone', '#9a958c'));
+  }
+  // An iron-bound treasure chest with a crack overlay that shows wear.
+  bigChest() {
+    const W = 1.2, H = 0.9, D = 0.84;
+    const g = new THREE.Group();
+    const wood = this.lib.get('wood', '#8a4f2a');
+    const gold = this.lib.get('gold', '#ffcf40');
+    const iron = this.lib.get('steel', '#4a4f5c');
+    const body = this.mesh(this.box(W, H * 0.62, D, 0.05), wood);
+    body.position.y = -H * 0.19;
+    g.add(body);
+    const lid = this.mesh(
+      this.geo('bigChestLid', () => {
+        const c = new THREE.CylinderGeometry(D / 2, D / 2, W, 20, 1, false, 0, Math.PI);
+        c.rotateZ(Math.PI / 2);
+        c.rotateX(-Math.PI / 2);
+        return c;
+      }), wood);
+    lid.scale.y = 0.62;
+    lid.position.y = H * 0.12;
+    g.add(lid);
+    for (const x of [-W * 0.34, W * 0.34]) {
+      const band = this.mesh(this.box(0.12, H * 0.64, D + 0.04, 0.02), iron);
+      band.position.set(x, -H * 0.19, 0);
+      g.add(band);
+      const top = this.mesh(
+        this.geo('bigChestBand', () => {
+          const c = new THREE.CylinderGeometry(D / 2 + 0.02, D / 2 + 0.02, 0.12, 20, 1, false, 0, Math.PI);
+          c.rotateZ(Math.PI / 2);
+          c.rotateX(-Math.PI / 2);
+          return c;
+        }), iron);
+      top.scale.y = 0.62;
+      top.position.set(x, H * 0.12, 0);
+      g.add(top);
+    }
+    const trim = this.mesh(this.box(W + 0.04, 0.08, D + 0.04, 0.02), gold);
+    trim.position.y = H * 0.12;
+    g.add(trim);
+    const lock = this.mesh(this.box(0.2, 0.26, 0.08, 0.03), gold);
+    lock.position.set(0, H * 0.06, D / 2 + 0.03);
+    g.add(lock);
+    const crackMat = new THREE.MeshBasicMaterial({ map: this.crackTexture(), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const cracks = new THREE.Mesh(this.box(W + 0.02, H * 0.64 + 0.02, D + 0.02, 0.05), crackMat);
+    cracks.position.y = -H * 0.19;
+    cracks.userData.ownMaterial = true;
+    g.add(cracks);
+    return { group: g, crackMat };
+  }
   crate(texture, S = 0.8) {
     const mat = this.lib.custom(`crate|${texture.uuid}`, () => new THREE.MeshPhysicalMaterial({ map: texture, roughness: 0.55, clearcoat: 0.3 }));
     return this.mesh(this.box(S, S, S, 0.05), mat);

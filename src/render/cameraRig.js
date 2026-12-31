@@ -38,7 +38,7 @@ export class CameraRig {
     const pts = [
       [-hw, 0, front], [hw, 0, front], [-hw, bounds.h + 0.8, front], [hw, bounds.h + 0.8, front],
       [-hw, bounds.h + 0.8, -front], [hw, bounds.h + 0.8, -front],
-      [-1.3, 0, FIELD.launchZ + 1.2], [1.3, 0, FIELD.launchZ + 1.2], [0, FIELD.launchY + 1.0, FIELD.launchZ],
+      [-1.9, 0, FIELD.launchZ + 1.7], [1.9, 0, FIELD.launchZ + 1.7], [0, FIELD.launchY + 1.4, FIELD.launchZ],
     ];
     const yTop = 1 - 2 * this.margins.top, yBot = -1 + 2 * this.margins.bottom;
     // Walk the camera back until some height of the look-at point puts every

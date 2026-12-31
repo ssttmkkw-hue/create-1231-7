@@ -18,9 +18,7 @@ export const FINAL_MULT = 2;
  */
 
 function newStats() {
-  return {
-    shots: 0, bestShot: 0, smashed: 0, bestSmash: 0, vaults: 0, steals: 0, chips: 0, items: 0, treasures: 0, blasts: 0, moments: [],
-  };
+  return { shots: 0, bestShot: 0, blocks: 0, bestBlocks: 0, floors: 0, bestFloors: 0, items: 0, blasts: 0, moments: [] };
 }
 
 export class Match {
@@ -36,7 +34,7 @@ export class Match {
       name: names?.[i] || '',
       color: PLAYER_COLORS[i],
       score: 0,
-      inventory: mode === 'practice' ? {} : { heavy: 1, split: 1 },
+      inventory: mode === 'practice' ? {} : { split: 1 },
       stats: newStats(),
     }));
   }
@@ -131,15 +129,13 @@ export function awardTitles(match) {
     if (va >= vb) titles[0].push({ title, v: va });
     if (vb >= va) titles[1].push({ title, v: vb });
   };
-  give('bestSmash', 'wrecker', 8);
-  give('vaults', 'cracker');
-  give('steals', 'thief');
-  give('chips', 'opener', 2);
-  give('bestShot', 'bigshot', 100);
+  give('bestFloors', 'collapser');
+  give('bestBlocks', 'wrecker', 15);
+  give('bestShot', 'bigshot', 200);
   give('items', 'collector', 2);
   give('blasts', 'bomber', 2);
   for (const i of [0, 1]) {
-    if (!titles[i].length) titles[i].push({ title: 'sport', v: match.players[i].stats.smashed });
+    if (!titles[i].length) titles[i].push({ title: 'sport', v: match.players[i].stats.blocks });
   }
   return titles;
 }
